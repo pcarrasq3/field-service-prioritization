@@ -170,14 +170,15 @@ from sklearn.base import clone
 client = mlflow.MlflowClient()
 new_version = info.registered_model_version
 new_prec = results[best][f"precision_at_{K}"]          # best candidate, fitted on train, scored on validation
-try:
+# Promote without comparing only when no champion exists yet (first registration).
+# Any other error stops the notebook instead of promoting an untested version.
+champ, old_prec = None, None
+if "champion" in client.get_registered_model(MODEL_NAME).aliases:
     champ = client.get_model_version_by_alias(MODEL_NAME, "champion")
     old_model = mlflow.sklearn.load_model(f"models:/{MODEL_NAME}@champion")
     old_cols = list(old_model.feature_names_in_)
     old_refit = clone(old_model).fit(train[old_cols], train.is_executed)
     old_prec = weekly_metrics(val, old_refit.predict_proba(val[old_cols])[:, 1])[f"precision_at_{K}"]
-except Exception:
-    champ, old_prec = None, None
 
 if champ is None or new_prec >= old_prec - 0.005:
     client.set_registered_model_alias(MODEL_NAME, "champion", new_version)
