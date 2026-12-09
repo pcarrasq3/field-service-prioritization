@@ -28,7 +28,7 @@ This project tests a simple idea: **use the reading history to rank each weekly 
 | Executable orders | 2,819 (37.4%) |
 | Not executable orders | 4,725 (62.6%) |
 
-The model never saw this period during training or model selection, and it was used once, at the end.
+The model never saw this period during training, and the choice between logistic regression and gradient boosting was made on the validation period. See the note on champion promotion under Key design decisions.
 
 ### Metric
 
@@ -104,7 +104,7 @@ flowchart LR
 
 **No data leakage.** Every feature uses only readings and visit outcomes that existed on the Monday the order entered the plan. A model that could see the future would look excellent in testing and fail in operation. The gold notebook checks this explicitly.
 
-**Split by time, test once.** Training ran on orders before April 2025, model selection on April to June, and the final test on July to December, used once at the end.
+**Split by time.** Training ran on orders before April 2025, model selection on April to June, and the final evaluation on July to December.
 
 **Business metric first.** AUC alone does not tell a supervisor anything. The main metric is Precision@K per weekly plan, where K is crew capacity, plus the number of executed visits per week.
 
@@ -112,7 +112,7 @@ flowchart LR
 
 **Explainable by design.** Logistic regression and gradient boosting were nearly tied on validation (50.8% versus 50.2% Precision@120), so the explainable model won. Each order stores its main reasons, calculated against the average order so that common traits (for example, being a residential account) never appear as a reason. Categories count only when the order actually has them.
 
-**Feature cleanup with champion/challenger.** `account_type` duplicated `property_type`, so it was removed. The new version only takes the `champion` alias if it performs at least as well on the test period; the previous version keeps a `previous` alias for instant rollback. Version 3 also returns probabilities from the endpoint instead of 0/1 labels.
+**Feature cleanup with champion/challenger.** `account_type` duplicated `property_type`, so it was removed. Version 3, the current champion, was promoted by comparing it with version 2 on the test period. Both scored 54.7% Precision@120, so that choice did not raise the reported result, but it did use the test period in a selection step. The promotion logic in notebook 04 now fits both versions on the training period and compares them on the validation period, so the test period is no longer used to decide which version becomes `champion`. The previous version keeps a `previous` alias for instant rollback. Version 3 also returns probabilities from the endpoint instead of 0/1 labels.
 
 **A grounded assistant, not a chatbot.** The supervisor assistant answers only from tools: three Unity Catalog SQL functions over the scored plans and a Vector Search index of fictional field procedures. Inputs are validated before they reach SQL. It answers in the language of the question, so supervisors can ask in Spanish while the handbook is in English.
 
