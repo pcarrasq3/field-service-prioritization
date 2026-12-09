@@ -10,7 +10,7 @@
 
 # COMMAND ----------
 
-# MAGIC %pip install -U -q databricks-sdk mlflow scikit-learn
+# MAGIC %pip install -U -q databricks-sdk mlflow scikit-learn==1.9.1
 
 # COMMAND ----------
 

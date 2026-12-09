@@ -12,7 +12,7 @@
 
 # COMMAND ----------
 
-# MAGIC %pip install -U -q mlflow scikit-learn
+# MAGIC %pip install -U -q mlflow scikit-learn==1.9.1
 
 # COMMAND ----------
 
