@@ -5,7 +5,7 @@
 # MAGIC
 # MAGIC * **Question:** which suspension orders in this week's plan are most likely to be executed?
 # MAGIC * **Split by time:** train before Apr 2025, validate Apr to Jun 2025 (model selection),
-# MAGIC   test Jul to Dec 2025 (touched once, at the end).
+# MAGIC   test Jul to Dec 2025 (reporting only; never used to choose a model or a champion version).
 # MAGIC * **Business metric:** Precision@K and Recall@K per weekly plan, where K is crew capacity.
 # MAGIC * **Baselines:** current practice (highest debt first) and a simple incident rule.
 # MAGIC * Every run is tracked in MLflow and the final model is registered in Unity Catalog.
@@ -163,15 +163,19 @@ with mlflow.start_run(run_name=f"{best}_final") as run:
                                     pyfunc_predict_fn="predict_proba",
                                     registered_model_name=MODEL_NAME)
 
-# Champion / challenger: the new version only takes the "champion" alias if it is at least as good
+# Champion / challenger, decided on the validation period only (the test period is never used to choose).
+# Both configurations are fitted on the training period and compared on validation with the same metric.
+from sklearn.base import clone
+
 client = mlflow.MlflowClient()
 new_version = info.registered_model_version
-new_prec = test_results[best][f"precision_at_{K}"]
+new_prec = results[best][f"precision_at_{K}"]          # best candidate, fitted on train, scored on validation
 try:
     champ = client.get_model_version_by_alias(MODEL_NAME, "champion")
     old_model = mlflow.sklearn.load_model(f"models:/{MODEL_NAME}@champion")
     old_cols = list(old_model.feature_names_in_)
-    old_prec = weekly_metrics(test, old_model.predict_proba(test[old_cols])[:, 1])[f"precision_at_{K}"]
+    old_refit = clone(old_model).fit(train[old_cols], train.is_executed)
+    old_prec = weekly_metrics(val, old_refit.predict_proba(val[old_cols])[:, 1])[f"precision_at_{K}"]
 except Exception:
     champ, old_prec = None, None
 
@@ -184,7 +188,7 @@ else:
     client.set_registered_model_alias(MODEL_NAME, "challenger", new_version)
     decision = f"version {new_version} kept as challenger; champion stays version {champ.version}"
 
-print(f"Precision@{K} on test | current champion: {old_prec} | new version {new_version}: {new_prec:.3f}")
+print(f"Precision@{K} on validation | current champion: {old_prec} | new version {new_version}: {new_prec:.3f}")
 print(decision)
 display(pd.DataFrame(test_results).T.round(3))
 
