@@ -1,0 +1,5 @@
+# Generated data: recreate with data_generation/generate_synthetic_data.py
+data/*.csv
+__pycache__/
+.ipynb_checkpoints/
+.DS_Store
